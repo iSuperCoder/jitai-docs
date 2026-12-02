@@ -146,7 +146,7 @@ export default function About() {
 <div className="step"><h4>{t("全面推广")}</h4><p>{t("部署服务器版，扩展到全业务流程")}</p></div>
 <div className="step"><h4>{t("持续进化")}</h4><p>{t("三重反馈回流，系统越用越懂业务")}</p></div>
 </div>
-<p className="small mt-16">{t("你用自然语言描述业务，AI 帮你搭建系统，不需要写代码； 需求确定后系统即时生效，不需要编译、部署、等上线。")}</p>
+<p className="small mt-16">{t("你用自然语言描述业务，内置 AI 开发智能体按需求完成代码开发；系统自动编译、打包并加载到当前应用中，即时生效运行。")}</p>
 </div>
 </div>
 </section>

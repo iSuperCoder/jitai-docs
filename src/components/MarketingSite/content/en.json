@@ -715,7 +715,7 @@
   "选择最痛的业务环节，几周内跑通闭环": "Validate a core workflow around your priority problem",
   "部署服务器版，扩展到全业务流程": "Deploy on servers and extend to more workflows",
   "三重反馈回流，系统越用越懂业务": "Use three feedback sources to refine the system",
-  "你用自然语言描述业务，AI 帮你搭建系统，不需要写代码； 需求确定后系统即时生效，不需要编译、部署、等上线。": "Describe your business in natural language and build with AI. The shared runtime supports immediate iteration as requirements are refined.",
+  "你用自然语言描述业务，内置 AI 开发智能体按需求完成代码开发；系统自动编译、打包并加载到当前应用中，即时生效运行。": "Describe your business in natural language, and the built-in AI development agent writes the code. The system automatically compiles, packages and loads it into the current app, where it takes effect immediately.",
   "先下载桌面版跑一个场景，再决定要不要全面推广。": "Try one business scenario on desktop before deciding on a wider rollout.",
   "渠道伙伴合作": "Partner with JitAI",
   "携手伙伴，": "Work together.",
