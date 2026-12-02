@@ -5,11 +5,17 @@ import { BRAND_COPY } from '../brand';
 
 type RootProps = { children?: React.ReactNode };
 
+/**
+ * 包装 Docusaurus 页面，记录语言选择并为没有独立元信息的旧路由补充品牌摘要。
+ * children 为当前页面；营销及协议路由自行管理 SEO，避免客户端加载后覆盖页面描述。
+ * 事件监听仅在浏览器挂载时注册，并在卸载时移除；服务端渲染只输出传入内容。
+ */
 export default function Root({children}: RootProps) {
   const {i18n} = useDocusaurusContext();
   const { pathname } = useLocation();
   const pagePath = pathname.replace(/^\/zh(?=\/|$)/, '').replace(/\/$/, '') || '/';
-  const hasPageMetadata = ['/', '/solutions', '/cases', '/partners', '/about', '/contact', '/download', '/privacy', '/terms-of-service'].includes(pagePath) || /^\/feature-(auto|twin|ai-native|private|dual-mode|robust|evolving|governance|dialog-code)$/.test(pagePath);
+  // 协议页与营销页面自行输出元信息，避免 hydration 后被全站默认摘要覆盖。
+  const hasPageMetadata = ['/', '/solutions', '/cases', '/partners', '/about', '/contact', '/download', '/privacy', '/terms-of-service', '/cloud-console-enterprise-agreement'].includes(pagePath) || /^\/feature-(auto|twin|ai-native|private|dual-mode|robust|evolving|governance|dialog-code)$/.test(pagePath);
   const isZh = i18n.currentLocale.startsWith('zh');
 
   const { title, description } = BRAND_COPY[isZh ? 'zh' : 'en'];
