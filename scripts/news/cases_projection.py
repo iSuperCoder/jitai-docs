@@ -5,6 +5,7 @@
 """
 
 from contextlib import contextmanager
+from datetime import datetime
 from html import escape
 import json
 import os
@@ -14,7 +15,7 @@ import tempfile
 
 
 def prepare_case_pages(site: Path, news: Path, origin: str) -> list[tuple[Path, bytes, bytes]]:
-    """读取双语页面和指定资讯版本，返回待替换的路径、原字节、新字节，不写文件。
+    """读取双语案例库、应用栏目和指定资讯版本，返回待替换的路径、原字节、新字节，不写文件。
 
     旧版页面没有槽时保持原样；只有一个槽、重复槽或非法快照说明部署不完整，抛 ValueError。
     site 可以是主站上传区，news 可以是资讯候选版本；所有依赖在发布切换前验证。
@@ -22,7 +23,8 @@ def prepare_case_pages(site: Path, news: Path, origin: str) -> list[tuple[Path, 
     slots = {'static': re.compile(r'(<noscript\b[^>]*\bid="case-static"[^>]*>)(.*?)(</noscript>)', re.S),
              'schema': re.compile(r'(<script\b[^>]*\bid="case-list-schema"[^>]*>)(.*?)(</script>)', re.S)}
     pages = []
-    for locale, name in (('en', 'cases.html'), ('zh', 'zh/cases.html')):
+    for locale, name in (('en', 'cases.html'), ('zh', 'zh/cases.html'),
+                         ('en', 'applications.html'), ('zh', 'zh/applications.html')):
         path = site / name
         if not path.is_file(): continue
         if path.is_symlink() or not path.resolve().is_relative_to(site.resolve()):
@@ -42,16 +44,32 @@ def prepare_case_pages(site: Path, news: Path, origin: str) -> list[tuple[Path, 
     # 与官网交互层沿用同一栏目契约：任意标签文字含“案例”即纳入，不按题材或 ID 排除。
     items = [item for item in data['items'] if isinstance(item.get('tags'), list)
              and any(isinstance(tag, str) and '案例' in tag for tag in item['tags'])]
+    # 应用栏目按首次发布时间取最新三篇；不以修改时间改变排名，旧案例库仍保留全部。
+    def published_at(item):
+        """将 Feed 的 ISO 发布时间转为时间戳；缺失或无效日期排在有效日期之后。"""
+        try:
+            return datetime.fromisoformat((item.get('date_published') or '').replace('Z', '+00:00')).timestamp()
+        except ValueError:
+            return 0
+    latest = sorted(items, key=published_at, reverse=True)[:3]
     result = []
     for locale, path, original, html in pages:
-        title = '案例方案' if locale == 'zh' else 'Cases & Solutions'
-        url = origin.rstrip('/') + ('/zh/cases' if locale == 'zh' else '/cases')
+        is_applications = path.name == 'applications.html'
+        selected = latest if is_applications else items
+        title = ('JitAI应用' if locale == 'zh' else 'JitAI Applications') if is_applications else '案例方案' if locale == 'zh' else 'Cases & Solutions'
+        route = '/applications' if is_applications else '/cases'
+        url = origin.rstrip('/') + ('/zh' if locale == 'zh' else '') + route
         rows = []
-        for index, item in enumerate(items):
+        for index, item in enumerate(selected):
             image = (f'<img src="{escape(item["image"], quote=True)}" alt="{escape(item.get("image_alt") or "", quote=True)}" loading="lazy">'
                      if item.get('image') else '')
             stamp = item.get('date_published') or ''
             date = f'<time datetime="{escape(stamp, quote=True)}">{escape(stamp[:10])}</time>' if stamp else ''
+            if is_applications:
+                rows.append(f'<article class="latest-case-card" lang="zh"><div class="latest-case-image">{image}</div>'
+                            f'<div class="latest-case-copy">{date}<h3><a href="{escape(item["url"], quote=True)}">{escape(item["title"])}</a></h3>'
+                            f'<p>{escape(item.get("summary") or "")}</p></div></article>')
+                continue
             rows.append(f'<article class="case-row"><span class="case-index">{index + 1:02}</span>'
                         f'<div class="case-visual">{image}<span aria-hidden="true">JitAI / CASE</span></div>'
                         f'<div class="case-row-content"><h3><a href="{escape(item["url"], quote=True)}">{escape(item["title"])}</a></h3>'
@@ -61,11 +79,14 @@ def prepare_case_pages(site: Path, news: Path, origin: str) -> list[tuple[Path, 
         content = (f'<style>.case-library[aria-busy="true"]{{display:none}}</style><section class="case-library wrap">'
                    f'<h2 class="case-section-heading">{label}</h2><div class="case-list">'
                    + (''.join(rows) if rows else f'<p>{empty}</p>') + '</div></section>')
+        if is_applications:
+            content = ('<style>.case-live{display:none}</style><div class="latest-case-grid">'
+                       + (''.join(rows) if rows else f'<p>{empty}</p>') + '</div>')
         schema = {'@context': 'https://schema.org', '@type': 'CollectionPage', '@id': url,
                   'url': url, 'name': title, 'inLanguage': 'zh-CN' if locale == 'zh' else 'en',
-                  'mainEntity': {'@type': 'ItemList', 'numberOfItems': len(items), 'itemListElement':
+                  'mainEntity': {'@type': 'ItemList', 'numberOfItems': len(selected), 'itemListElement':
                       [{'@type': 'ListItem', 'position': i + 1, 'name': item['title'], 'url': item['url']}
-                       for i, item in enumerate(items)]}}
+                       for i, item in enumerate(selected)]}}
         for key, value in (('static', content), ('schema', json.dumps(schema, ensure_ascii=False).replace('<', '\\u003c'))):
             # 回调替换不把文章里的反斜线解释为正则替换指令，特殊标题只能作为文字出现。
             html = slots[key].sub(lambda m: m.group(1) + value + m.group(3), html)

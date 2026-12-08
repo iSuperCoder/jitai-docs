@@ -4,7 +4,9 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
-<title>资讯中心 | JitAI</title>
+<title>案例与资讯 | JitAI</title>
+<!-- 独立资讯与营销页面共用同源字体，保持字形和字重一致。 -->
+<link rel="stylesheet" href="/fonts/noto-sans-sc/fonts.css"/>
 <style>
     /* 独立静态资讯页：正文区域使用官网语义色；导航由 refinements.css 对齐营销页。 */
     :root{color-scheme:light;--bg:#f4f5f7;--paper:#fff;--surface:#eef1f5;--ink:#0f1724;--muted:#586274;--line:rgba(16,24,40,.12);--accent:#2c6ba6;--soft:rgba(44,107,166,.09);--cover:#18334e;--cover-ink:#ecf3fa;--radius:12px}
@@ -28,19 +30,20 @@
 <link href="refinements.css" rel="stylesheet"/>
 </head>
 <body>
-
 <a class="skip" href="#main">跳转到主要内容</a>
 <header class="site-header"><div class="wrap header-inner">
 <a aria-label="JitAI 官网首页" class="brand" href="https://jit.pro/zh/"><img alt="JitAI" height="34" src="logo.svg" width="112"/></a>
 <nav aria-label="主导航" class="nav" id="site-nav">
-<a href="https://jit.pro/zh/" id="home-nav">首页</a><a href="https://jit.pro/zh/cases">案例方案</a><a aria-current="page" href="https://jit.pro/zh/news/" id="resource-nav">资讯中心</a><a href="https://jit.pro/zh/partners">渠道合作</a><a href="https://jit.pro/zh/about">关于我们</a>
-<div class="nav-cta"><a class="button primary entry-link" href="https://jit.pro/zh/download"><span>免费下载桌面版</span><span class="entry-hint">安装到电脑，在本地开发和运行应用。</span></a><a class="button entry-link" href="https://demo.jit.pro" target="_blank" rel="noopener noreferrer"><span>在线体验</span><span class="entry-hint">无需安装，在公共演示环境中体验功能。</span><span class="sr-only">（在新窗口打开）</span></a><a class="button entry-link" href="https://console.jit.pro/whwy/jitcloud" target="_blank" rel="noopener noreferrer"><span>云控制台</span><span class="entry-hint">购买和管理专属云环境，用于应用部署与运行。</span><span class="sr-only">（在新窗口打开）</span></a></div>
+<a href="https://jit.pro/zh/" id="home-nav">JitAI平台</a><a href="https://jit.pro/zh/applications">JitAI应用</a><a aria-current="page" href="https://jit.pro/zh/news/" id="resource-nav">案例与资讯</a>
+<div class="nav-dropdown"><button aria-controls="news-learn" aria-expanded="false" type="button">《AI原生组织》 <span aria-hidden="true">⌄</span></button><div class="nav-dropdown-panel" hidden="" id="news-learn"><a href="https://jit.pro/zh/book">电子书</a><a href="https://jit.pro/zh/courses">视频教程</a></div></div>
+<a href="https://jit.pro/zh/contact">联系我们</a>
+<div class="nav-dropdown"><button aria-controls="news-use" aria-expanded="false" class="nav-start" type="button">立即使用 <span aria-hidden="true">⌄</span></button><div class="nav-dropdown-panel" hidden="" id="news-use"><a href="https://jit.pro/zh/get-started/desktop">桌面版</a><a href="https://jit.pro/zh/get-started/server">服务器版</a><a href="https://jit.pro/zh/get-started/cloud">云托管版</a><a href="https://jit.pro/zh/get-started/online">在线体验</a></div></div>
 </nav>
-<div class="header-actions"><button aria-label="切换深色主题" class="icon-button" id="theme" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" viewbox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg></button><a class="button primary entry-link" href="https://jit.pro/zh/download"><span>免费下载桌面版</span><span class="entry-hint">安装到电脑，在本地开发和运行应用。</span></a><a class="button entry-link" href="https://demo.jit.pro" target="_blank" rel="noopener noreferrer"><span>在线体验</span><span class="entry-hint">无需安装，在公共演示环境中体验功能。</span><span class="sr-only">（在新窗口打开）</span></a><a class="button entry-link" href="https://console.jit.pro/whwy/jitcloud" target="_blank" rel="noopener noreferrer"><span>云控制台</span><span class="entry-hint">购买和管理专属云环境，用于应用部署与运行。</span><span class="sr-only">（在新窗口打开）</span></a><button aria-controls="site-nav" aria-expanded="false" aria-label="展开导航" class="icon-button menu-button" id="menu" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button></div>
+<div class="header-actions"><a aria-label="Switch to English" lang="en" href="https://jit.pro/">EN</a><button aria-label="切换深色主题" class="icon-button" id="theme" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" viewbox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg></button><button aria-controls="site-nav" aria-expanded="false" aria-label="展开导航" class="icon-button menu-button" id="menu" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button></div>
 </div></header>
 <main id="main">
 <div class="wrap" id="resources">
-<section aria-labelledby="page-title" class="intro"><div><p class="eyebrow">资讯中心 / NEWS &amp; INSIGHTS</p><h1 id="page-title">实践、洞察与新动态</h1></div><p class="intro-copy">从真实业务出发，探索 AI 的落地路径。<br/>在这里，发现 <strong>案例故事、产品动态与深度思考。</strong></p></section>
+<section aria-labelledby="page-title" class="intro"><div><p class="eyebrow">案例与资讯 / CASES &amp; NEWS</p><h1 id="page-title">实践、洞察与新动态</h1></div><p class="intro-copy">从真实业务出发，探索 AI 的落地路径。<br/>在这里，发现 <strong>案例故事、产品动态与深度思考。</strong></p></section>
 <section aria-label="资讯推荐" aria-roledescription="轮播" hidden="" id="feature-carousel">
 <div aria-live="off" id="feature-slot"></div>
 <div class="feature-controls" id="rotation-controls"><p id="rotation-status">每 12 秒切换</p><div class="rotation-actions"><button id="rotation-toggle" type="button">暂停轮播</button><button aria-label="上一篇文章" id="slide-prev" type="button">←</button><span class="slide-counter" id="slide-counter"></span><button aria-label="下一篇文章" id="slide-next" type="button">→</button></div></div>
@@ -51,8 +54,8 @@
 <div class="filter-row"><div class="topic-picker"><label for="topic-select">主题</label><select id="topic-select"></select><button class="clear-filters" hidden="" id="clear-filters" type="button">清除筛选</button></div><div aria-label="文章布局" class="view-switch" id="view-switch" role="group"><button aria-pressed="true" data-layout="grid" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" viewbox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"></path></svg>卡片</button><button aria-pressed="false" data-layout="list" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" viewbox="0 0 24 24"><path d="M3 4h4v4H3zM11 6h10M3 10h4v4H3zM11 12h10M3 16h4v4H3zM11 18h10"></path></svg>列表</button></div></div>
 <div class="results-line"><h2 id="list-heading">全部文章</h2><p aria-live="polite" id="result-count" role="status"></p></div>
 <!-- 首次尚未发布内容时保留完整空状态；由生成器决定是否显示，关闭 JS 也可阅读。 -->
-<div class="empty-library" id="empty-library" hidden>
-<span class="empty-mark" aria-hidden="true">J</span>
+<div class="empty-library" hidden="" id="empty-library">
+<span aria-hidden="true" class="empty-mark">J</span>
 <p class="eyebrow">NEWS &amp; INSIGHTS</p>
 <h2>好内容，正在路上</h2>
 <p>案例故事、实践洞察与产品动态将在这里陆续发布。<br/>欢迎稍后再来，也可以先了解 JitAI 的应用案例。</p>
@@ -61,7 +64,6 @@
 <div class="card-grid" id="cards"></div><div id="status"></div><p class="end-note" id="end-note">持续更新，欢迎常来看看。</p>
 </section>
 </div>
-
 <section class="contact-strip"><div class="wrap contact-inner"><div><h2>把阅读中的启发，变成业务里的下一步。</h2><p>聊聊你的场景，一起探索 AI 原生系统的落地方式。</p></div><a class="button" href="https://jit.pro/zh/contact">聊聊你的业务场景 <span aria-hidden="true">→</span></a></div></section>
 </main>
 <footer class="footer"><div class="wrap footer-inner"><span>© 2026 JitAI · 一体化 AI 原生应用平台</span><nav aria-label="页脚导航" class="footer-links"><a href="#main" id="footer-resource">资讯中心</a><a href="https://jit.pro/zh/contact">联系交流</a></nav></div></footer>

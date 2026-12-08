@@ -428,12 +428,12 @@ class PublishedRouteTests(unittest.TestCase):
         """提供独立的当前营销/资讯响应；没有加入资源的旧页面由服务返回真实 404。"""
         import test_sync_news as fixtures
         self.fixture = fixtures.NewsSyncTests(); self.fixture.setUp(); self.addCleanup(self.fixture.tearDown)
-        resources = {'/': '<a href="/download">Download</a>', '/zh/': '<a href="/zh/news/">资讯中心</a>',
+        resources = {'/': '<a href="/download">Download</a>', '/zh/': '<a href="/zh/news/">案例与资讯</a>',
                      '/download': 'Apple installer', '/zh/download': 'Apple 芯片', '/contact': 'contact',
-                     '/zh/contact': 'zhcontactus', '/zh/news/': '资讯中心',
+                     '/zh/contact': 'zhcontactus', '/zh/news/': '案例与资讯',
                      '/zh/news/sitemap.xml': '<urlset></urlset>'}
-        # 菜单来源独立定义；普通内容包含“资讯中心”不能替代真正页头的一致性校验。
-        header = '<header><a href="/zh/">首页</a><a href="/zh/cases">案例方案</a><a href="/zh/news/">资讯中心</a></header>'
+        # 菜单来源独立定义；普通内容包含“案例与资讯”不能替代真正页头的一致性校验。
+        header = '<header><a href="/zh/">JitAI平台</a><a href="/zh/applications">JitAI应用</a><a href="/zh/news/">案例与资讯</a></header>'
         for path in ('/zh/', '/zh/news/'):
             resources[path] = header + resources[path]
         self.fixture.resources.update({path: (body.encode(), 'text/html') for path, body in resources.items()})
@@ -463,14 +463,14 @@ class PublishedRouteTests(unittest.TestCase):
     def test_old_news_navigation_is_rejected_even_when_route_works(self):
         """复现上次验收盲区：资讯返回 200 且标题正确，但旧菜单必须让发布检查失败。"""
         body, kind = self.fixture.resources['/zh/news/']
-        self.fixture.resources['/zh/news/'] = (body.replace('案例方案'.encode(), '场景示例'.encode()), kind)
+        self.fixture.resources['/zh/news/'] = (body.replace('JitAI应用'.encode(), '场景示例'.encode()), kind)
         with self.assertRaisesRegex(ValueError, '顶部菜单'):
             verifier.verify(self.fixture.source)
 
     def test_changed_news_link_is_rejected_with_same_label(self):
         """文案正确但跳转目标错误时单独拒绝，避免只检验可见文字而漏掉旧路由。"""
         body, kind = self.fixture.resources['/zh/news/']
-        self.fixture.resources['/zh/news/'] = (body.replace(b'/zh/cases', b'/zh/solutions'), kind)
+        self.fixture.resources['/zh/news/'] = (body.replace(b'/zh/applications', b'/zh/solutions'), kind)
         with self.assertRaisesRegex(ValueError, '顶部菜单'):
             verifier.verify(self.fixture.source)
 

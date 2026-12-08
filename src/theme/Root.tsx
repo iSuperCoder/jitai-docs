@@ -15,7 +15,7 @@ export default function Root({children}: RootProps) {
   const { pathname } = useLocation();
   const pagePath = pathname.replace(/^\/zh(?=\/|$)/, '').replace(/\/$/, '') || '/';
   // 协议页与营销页面自行输出元信息，避免 hydration 后被全站默认摘要覆盖。
-  const hasPageMetadata = ['/', '/solutions', '/cases', '/partners', '/about', '/contact', '/download', '/privacy', '/terms-of-service', '/cloud-console-enterprise-agreement'].includes(pagePath) || /^\/feature-(auto|twin|ai-native|private|dual-mode|robust|evolving|governance|dialog-code)$/.test(pagePath);
+  const hasPageMetadata = ['/', '/applications', '/book', '/courses', '/solutions', '/cases', '/partners', '/about', '/contact', '/download', '/privacy', '/terms-of-service', '/cloud-console-enterprise-agreement'].includes(pagePath) || /^\/(platform|applications|get-started|book)\//.test(pagePath) || /^\/feature-(auto|twin|ai-native|private|dual-mode|robust|evolving|governance|dialog-code)$/.test(pagePath);
   const isZh = i18n.currentLocale.startsWith('zh');
 
   const { title, description } = BRAND_COPY[isZh ? 'zh' : 'en'];
