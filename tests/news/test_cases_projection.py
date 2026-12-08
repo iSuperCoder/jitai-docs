@@ -22,7 +22,7 @@ class CaseProjectionTests(unittest.TestCase):
         self.addCleanup(self.f.tearDown)
         self.site = self.f.root / 'site'
         (self.site / 'zh').mkdir(parents=True)
-        for name in ['cases.html', 'zh/cases.html']:
+        for name in ['cases.html', 'zh/cases.html', 'applications.html', 'zh/applications.html']:
             (self.site / name).write_text(SHELL)
         self.f.env.update(NEWS_MAIN_SITE_DIR=str(self.site), NEWS_LIVE_LINK=str(self.site / 'zh/news'))
         self.f.feed['items'][0]['tags'] = ['任何行业案例']
@@ -75,7 +75,7 @@ class CaseProjectionTests(unittest.TestCase):
     def test_case_write_failure_rolls_back_written_locale_and_keeps_news(self):
         """只让第二种语言的文件切换失败，第一种恢复；旧资讯仍可读，不能假报新发布。"""
         old = self.f.build_publish()
-        before = {name:(self.site/name).read_bytes() for name in ['cases.html','zh/cases.html']}
+        before = {name:(self.site/name).read_bytes() for name in ['cases.html','zh/cases.html','applications.html','zh/applications.html']}
         self.f.feed['items'][0]['title']='新版本';self.f.save_feed()
         candidate=fixtures.sync.collect(self.f.config)
         import cases_projection
@@ -93,7 +93,8 @@ class CaseProjectionTests(unittest.TestCase):
 
     def test_active_state_failure_restores_news_and_both_case_pages(self):
         """资讯链接已切换后让 active 提交失败，验证两类页面及发布状态都回到旧版本。"""
-        old=self.f.build_publish();before=(self.site/'zh/cases.html').read_bytes()
+        old=self.f.build_publish()
+        before={name:(self.site/name).read_bytes() for name in ['cases.html','zh/cases.html','applications.html','zh/applications.html']}
         self.f.feed['items'][0]['title']='新状态';self.f.save_feed()
         candidate=fixtures.sync.collect(self.f.config);real=fixtures.sync.atomic_json
         def fail_active(path,value):
@@ -104,7 +105,7 @@ class CaseProjectionTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError,'active commit'):
                 fixtures.sync.publish(self.f.config,candidate['version'],self.f.env)
         self.assertEqual((self.site/'zh/news').resolve(),Path(old['release']))
-        self.assertEqual((self.site/'zh/cases.html').read_bytes(),before)
+        for name,body in before.items(): self.assertEqual((self.site/name).read_bytes(),body)
         self.assertEqual(fixtures.sync.load_json(self.f.config.work/'active.json')['version'],old['version'])
 
     def test_cdn_failure_keeps_new_pages_and_pending_case_urls(self):
@@ -124,12 +125,56 @@ class CaseProjectionTests(unittest.TestCase):
         self.f.build_publish()
         stage=self.f.root/'stage';(stage/'zh').mkdir(parents=True)
         for name in ['index.html','zh/index.html']:(stage/name).write_text('site shell')
-        for name in ['cases.html','zh/cases.html']:(stage/name).write_text(SHELL.replace('<h1>案例</h1>','<h1>新外壳</h1>'))
+        for name in ['cases.html','zh/cases.html','applications.html','zh/applications.html']:(stage/name).write_text(SHELL.replace('<h1>案例</h1>','<h1>新外壳</h1>'))
         env={**self.f.env,'MAIN_SITE_STAGE_DIR':str(stage),'MAIN_SITE_DIR':str(self.site)}
         self.assertEqual(main_fixtures.main_site.apply_main_site(env,True),0)
         self.assertEqual(self.page().h1.text,'新外壳')
         self.assertEqual(len(self.page().select('#case-static h3')),1)
         self.assertEqual(prepare_case_pages(self.site,self.site/'zh/news','https://official.example'),[])
+
+
+    def test_applications_choose_latest_three_by_publication_and_schema(self):
+        """乱序快照中取发布时间最新三篇：排除普通资讯，修改时间不让旧案例置顶。"""
+        news = self.f.root / 'projection-snapshot'
+        news.mkdir()
+        records = [
+            {'id':'old','title':'旧案例','date_published':'2026-01-01T00:00:00Z','date_modified':'2027-01-01T00:00:00Z','tags':['案例']},
+            {'id':'second','title':'第二新','date_published':'2026-03-03T00:00:00Z','tags':['行业案例']},
+            {'id':'news','title':'普通资讯','date_published':'2026-12-01T00:00:00Z','tags':['资讯']},
+            {'id':'first','title':'最新','date_published':'2026-03-04T00:00:00Z','tags':['案例']},
+            {'id':'third','title':'第三新','date_published':'2026-03-02T00:00:00Z','tags':['案例']},
+        ]
+        for item in records: item['url'] = 'https://official.example/zh/news/articles/' + item['id'] + '/'
+        news.joinpath('index.html').write_text('<script id="feed-snapshot">' + json.dumps({'items':records}) + '</script>')
+        changes = prepare_case_pages(self.site, news, 'https://official.example')
+        self.assertEqual({str(path.relative_to(self.site)) for path, _, _ in changes},
+                         {'cases.html','zh/cases.html','applications.html','zh/applications.html'})
+        for path, _, body in changes:
+            page = BeautifulSoup(body, 'html.parser')
+            schema = json.loads(page.find(id='case-list-schema').string)
+            if path.name == 'applications.html':
+                self.assertEqual([a.text for a in page.select('#case-static h3 a')], ['最新','第二新','第三新'])
+                self.assertEqual(schema['mainEntity']['numberOfItems'], 3)
+                self.assertEqual([v['name'] for v in schema['mainEntity']['itemListElement']], ['最新','第二新','第三新'])
+                self.assertTrue(schema['url'].endswith('/applications'))
+            else:
+                self.assertEqual(schema['mainEntity']['numberOfItems'], 4)
+
+    def test_applications_update_and_remove_cases_in_real_publication(self):
+        """真实 Feed 发布后两种语言应用页同步；不足三篇不补假数据，撤稿后清除链接。"""
+        self.f.build_publish()
+        for name in ['applications.html', 'zh/applications.html']:
+            self.assertEqual(len(self.page(name).select('#case-static h3')), 1)
+        self.f.feed['items'][0]['title'] = '最新修订'
+        self.f.save_feed(); self.f.build_publish()
+        self.assertEqual(self.page('zh/applications.html').select_one('#case-static h3').text, '最新修订')
+        self.f.feed['items'][0]['tags'] = ['资讯']
+        self.f.save_feed(); self.f.build_publish()
+        for name in ['applications.html', 'zh/applications.html']:
+            self.assertEqual(len(self.page(name).select('#case-static h3')), 0)
+            self.assertNotIn('/articles/one/', (self.site/name).read_text())
+        pending = fixtures.sync.load_json(self.f.config.work / 'pending-cdn.json')
+        self.assertIn('https://official.example/zh/applications', pending)
 
     def test_legacy_shell_is_supported_but_partial_slots_fail_before_publish(self):
         """无槽旧页面保持兼容；新版缺一槽属于不完整部署，不能悄悄丢掉可抓取内容。"""

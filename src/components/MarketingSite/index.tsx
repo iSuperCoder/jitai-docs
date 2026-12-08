@@ -4,6 +4,7 @@ import Header from './Header';
 import Footer from './Footer';
 import { useMarketingCopy, LOGO_DARK } from './copy';
 import './styles.css';
+import './redesign/styles.css';
 import useMarketingTheme from './useMarketingTheme';
 
 /** 营销页面共享外壳；route 是不含语言前缀的站内路径，image 可覆盖默认品牌分享图。
@@ -68,6 +69,8 @@ export default function MarketingLayout({ route, title, description, image = LOG
   return <div ref={root} className="marketing-site" data-marketing-theme={theme}>
     <Head>
       <title>{pageTitle}</title>
+      {/* 与参考站相同的思源黑体分片，由官网同源提供，避免跨站字体依赖。 */}
+      <link rel="stylesheet" href="/fonts/noto-sans-sc/fonts.css" />
       <meta name="description" content={description} />
       <meta property="og:title" content={pageTitle} />
       <meta property="og:description" content={description} />

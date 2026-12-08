@@ -211,7 +211,32 @@
   window.addEventListener('pageshow', schedule);
   document.getElementById('theme').addEventListener('click', () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; theme(); try { localStorage.setItem('jitai-marketing-theme', root.dataset.theme); } catch { /* 可选偏好。 */ } });
   document.getElementById('menu').addEventListener('click', () => setMenu(document.getElementById('menu').getAttribute('aria-expanded') !== 'true'));
-  document.getElementById('site-nav').addEventListener('click', () => setMenu(false));
+  // 子目录的按钮只展开内容，真正链接导航才收起移动菜单。
+  // 独立资讯没有 React Root；切换英文前保存明确选择，防止首页按旧中文偏好跳回。
+  document.querySelector('a[lang="en"]').addEventListener('click', () => {
+    try { localStorage.setItem('jitai-preferred-language', 'en'); } catch { /* 存储不可用时保持普通导航。 */ }
+  });
+  const nav = document.getElementById('site-nav');
+  const dropdowns = Array.from(nav.querySelectorAll('.nav-dropdown > button'));
+  /** 关闭其他分组并更新 hidden，保证收起链接退出键盘和读屏导航。 */
+  function closeDropdowns(except = null) {
+    dropdowns.forEach(button => {
+      if (button === except) return;
+      button.setAttribute('aria-expanded', 'false');
+      document.getElementById(button.getAttribute('aria-controls')).hidden = true;
+    });
+  }
+  nav.addEventListener('click', event => {
+    const button = event.target.closest('.nav-dropdown > button');
+    if (button) {
+      const open = button.getAttribute('aria-expanded') !== 'true';
+      closeDropdowns();
+      button.setAttribute('aria-expanded', String(open));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+    }
+    if (event.target.closest('a')) { closeDropdowns(); setMenu(false); }
+  });
+  document.addEventListener('pointerdown', event => { if (!nav.contains(event.target)) closeDropdowns(); });
   // 导航用途提示与主站一致：重新悬停或聚焦时恢复，Escape 关闭；不改变链接导航。
   const siteHeader = document.querySelector('.site-header');
   siteHeader.querySelectorAll('.entry-link').forEach(link => {
@@ -226,6 +251,10 @@
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
+    if (event.key === 'Escape') {
+      const expanded = dropdowns.find(button => button.getAttribute('aria-expanded') === 'true');
+      if (expanded) { closeDropdowns(); expanded.focus(); return; }
+    }
     if (event.key === 'Escape') siteHeader.dataset.hintDismissed = 'true';
     if (event.key === 'Escape' && document.getElementById('menu').getAttribute('aria-expanded') === 'true') {
       setMenu(false);
@@ -233,6 +262,6 @@
     }
   });
   // 与营销页使用同一断点，跨到桌面后清理移动菜单状态，防止缩回手机时意外展开。
-  matchMedia('(min-width: 1181px)').addEventListener('change', event => { if (event.matches) setMenu(false); });
+  matchMedia('(min-width: 1280px)').addEventListener('change', event => { if (event.matches) setMenu(false); });
   theme(); slide(); render();
 })();

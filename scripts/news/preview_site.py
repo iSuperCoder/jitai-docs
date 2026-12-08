@@ -23,6 +23,11 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         self.news_dir = news_dir
         super().__init__(*args, directory=str(build_dir), **kwargs)
 
+    def end_headers(self) -> None:
+        """预览不缓存产物，避免重新构建后旧 HTML 继续引用已移除的带哈希样式文件。"""
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
     def translate_path(self, path: str) -> str:
         """将 /zh/news/ 映射到独立产物，其余映射到 build；兼容 Docusaurus 的 .html 页面 URL。"""
         pathname = urlsplit(path).path
@@ -31,7 +36,8 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             return super().translate_path(pathname[len('/zh/news'):])
         self.directory = str(self.build_dir)
         result = Path(super().translate_path(pathname))
-        if not result.exists() and result.with_suffix('.html').is_file():
+        # 栏目与子路由同时存在时，applications.html 应优先于 applications/ 目录。
+        if not result.is_file() and result.with_suffix('.html').is_file():
             return str(result.with_suffix('.html'))
         return str(result)
 

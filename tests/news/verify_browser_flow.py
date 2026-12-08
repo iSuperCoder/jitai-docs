@@ -113,7 +113,8 @@ class BrowserFlowTests(unittest.TestCase):
         """白皮书暂时下线后案例导航仍可用，且只显示标签包含“案例”的文章。"""
         self.page.goto('https://official.example/zh/')
         self.assertEqual(self.page.locator('a[href*="whitepaper"]').count(), 0)
-        self.page.locator('.site-header a[href="/zh/cases"]').click()
+        # 旧案例库保留兼容地址，顶级导航已改为应用栏目。
+        self.page.goto('https://official.example/zh/cases')
         # 占位也复用推荐位样式；必须等真实数据完成后再断言正文，不能把骨架当成案例。
         self.page.locator('.case-library[aria-busy="false"] .case-feature').wait_for()
         self.assertEqual(self.page.locator('.case-feature').count(), 1)
@@ -170,48 +171,33 @@ class BrowserFlowTests(unittest.TestCase):
             self.assertEqual(self.page.locator('a[href*="whitepaper"]').count(), 0, route)
         self.assert_clean()
 
-    def test_hero_video_slot_is_visible_with_native_controls(self):
-        """手机和桌面使用同一视频首帧预览；媒体请求被阻断时仍可见，点击前不预载或显示原生控件。"""
-        for width, height in ((1440, 900), (390, 844)):
-            self.page.set_viewport_size({'width': width, 'height': height})
-            self.page.goto('https://official.example/zh/')
-            frame = self.page.locator('.home-video-frame')
-            bounds = frame.bounding_box()
-            self.assertIsNotNone(bounds)
-            self.assertGreater(bounds['width'], 250)
-            self.assertLessEqual(bounds['y'] + bounds['height'], height)
-            video = frame.locator('video')
-            self.assertEqual(video.get_attribute('src'), 'https://assets.jit.pro/videos/JitAI.mp4')
-            self.assertIsNone(video.get_attribute('controls'))
-            self.assertIsNone(video.get_attribute('poster'))
-            self.assertEqual(video.get_attribute('preload'), 'none')
-            self.assertEqual(video.get_attribute('playsinline'), '')
-            preview = frame.locator('.home-video-preview')
-            self.assertTrue(preview.evaluate('e => e.complete && e.naturalWidth === 960 && e.naturalHeight === 540'))
-            self.assertEqual(frame.locator('.home-video-start').get_attribute('aria-busy'), 'false')
-            self.assertEqual(frame.locator('.home-video-start').count(), 1)
-            self.assertEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
-        self.assertEqual(
-            self.page.locator('.site-header .nav > a').evaluate_all('(links) => links.map(link => link.textContent.trim())'),
-            ['首页', '案例方案', '资讯中心', '渠道合作', '关于我们'],
-        )
+    def test_platform_hero_and_capability_links(self):
+        """新版首屏提供真实体验与下载入口，七项开发和四项运行能力均有可访问详情。"""
+        for locale in ('', '/zh'):
+            self.page.goto('https://official.example' + locale + '/')
+            self.assertEqual(self.page.locator('.platform-hero h1').count(), 1)
+            self.assertEqual(self.page.locator('.platform-hero a').evaluate_all('(nodes) => nodes.map(n => n.getAttribute("href"))'),
+                             ['https://demo.jit.pro', locale + '/download'])
+            self.assertEqual(self.page.locator('.capability-card').count(), 11)
+            first = self.page.locator('.capability-card').first
+            first.click()
+            self.assertTrue(self.page.url.endswith('/platform/dialog'))
+            self.assertGreater(self.page.locator('.article-body figure').count(), 0)
         self.assert_clean()
 
-    def test_mobile_video_failure_returns_to_static_preview(self):
-        """手机点击才请求视频；外部媒体失败显示重试，重试恢复首帧而不是永久转圈或留下黑屏。"""
-        self.page.set_viewport_size({'width': 390, 'height': 844})
-        self.page.goto('https://official.example/zh/')
-        self.page.locator('[data-reveal-ready="true"]').wait_for()
-        frame = self.page.locator('.home-video-frame')
-        self.assertTrue(frame.locator('.home-video-preview').is_visible())
-        # serve_local 阻断外域请求，真实 video.play() 的失败应被组件处理，无需替换播放实现。
-        frame.locator('.home-video-start').click()
-        frame.locator('.home-video-error').wait_for()
-        self.assertEqual(frame.locator('.home-video-preview').count(), 0)
-        frame.get_by_role('button', name='重新加载视频').click()
-        self.assertTrue(frame.locator('.home-video-preview').is_visible())
-        self.assertEqual(frame.locator('.home-video-start').get_attribute('aria-busy'), 'false')
-        self.assertIsNone(frame.locator('video').get_attribute('controls'))
+    def test_book_samples_and_locked_entries(self):
+        """仅三篇推荐序与前言进入正文，其他章节和所有课程目录都链接当前语言联系我们。"""
+        for locale in ('', '/zh'):
+            self.page.goto('https://official.example' + locale + '/book')
+            links = self.page.locator('.book-part a').evaluate_all('(nodes) => nodes.map(n => n.getAttribute("href"))')
+            self.assertEqual([u for u in links if '/book/' in u], [locale + '/book/' + slug for slug in ('ch_rec','ch_rec2','ch_rec3','ch00')])
+            self.assertTrue(all(u == locale + '/contact' or '/book/' in u for u in links))
+            self.page.locator('.book-part a').first.click()
+            self.assertTrue(self.page.locator('.book-sample h1').is_visible())
+            self.page.goto('https://official.example' + locale + '/courses')
+            self.assertEqual(self.page.locator('.course-module').count(), 6)
+            self.assertEqual(self.page.locator('.course-module li').count(), 24)
+            self.assertTrue(all(u == locale + '/contact' for u in self.page.locator('.course-module a').evaluate_all('(nodes) => nodes.map(n => n.getAttribute("href"))')))
         self.assert_clean()
 
     def test_mobile_menu_covers_content_and_restores_interaction(self):
@@ -229,23 +215,25 @@ class BrowserFlowTests(unittest.TestCase):
                     # 在非零阅读位置打开，防止只测页首掩盖移动滚动锁导致的回顶问题。
                     self.page.evaluate('scrollTo({top: 300, behavior: "instant"})')
                     reading_position = self.page.evaluate('scrollY')
-                    button = self.page.locator('.nav-toggle' if route == '/zh/' else '#menu')
+                    button = self.page.locator('.redesign-menu-toggle' if route == '/zh/' else '#menu')
                     button.click()
                     self.page.wait_for_timeout(250)
-                    self.assertTrue(self.page.evaluate('!!document.elementFromPoint(innerWidth / 2, innerHeight - 4)?.closest(".nav")'))
+                    self.assertTrue(self.page.evaluate('!!document.elementFromPoint(innerWidth / 2, innerHeight - 4)?.closest(".nav, .redesign-nav")'))
                     self.assertTrue(self.page.locator('main').evaluate('e => e.inert'))
                     y = self.page.evaluate('scrollY')
                     self.page.mouse.move(width / 2, height - 4)
                     self.page.mouse.wheel(0, 600)
                     self.page.wait_for_timeout(100)
                     self.assertEqual(self.page.evaluate('scrollY'), y)
-                    cloud = self.page.locator('.nav-cta .entry-link').last
+                    self.page.get_by_role('button', name='立即使用', exact=False).click()
+                    cloud = self.page.locator('#nav-use a, #news-use a').last
                     cloud.scroll_into_view_if_needed()
                     box = cloud.bounding_box()
                     self.assertLessEqual(box['y'] + box['height'], height)
                     button.focus()
                     self.page.keyboard.press('Tab')
                     self.assertTrue(self.page.evaluate('!!document.activeElement.closest(".site-header")'))
+                    self.page.keyboard.press('Escape')
                     self.page.keyboard.press('Escape')
                     self.assertEqual(button.get_attribute('aria-expanded'), 'false')
                     self.assertFalse(self.page.locator('main').evaluate('e => e.inert'))
@@ -257,58 +245,35 @@ class BrowserFlowTests(unittest.TestCase):
                     self.assertEqual(button.get_attribute('aria-expanded'), 'false')
         self.assert_clean()
 
-    def test_experience_entries_distinguish_demo_desktop_and_cloud(self):
-        """三个入口按下载、体验、云控制台排序；可见说明区分本地、公共演示和专属云环境。"""
+    def test_use_dropdown_and_real_destinations(self):
+        """四个使用入口先解释使用方式，再进入现有下载、演示或云控制台；导航顺序一致。"""
         self.page.goto('https://official.example/zh/')
-        hero = self.page.locator('.hero-actions')
-        demo = hero.locator('a[href="https://demo.jit.pro"]')
-        desktop = hero.locator('a[href="/zh/download"]')
-        self.assertIn('在线体验', demo.inner_text())
-        self.assertIn('公共演示', self.page.locator('#demo-entry-description').inner_text())
-        self.assertIn('本地开发与运行', self.page.locator('#desktop-entry-description').inner_text())
-        self.assertIn('专属云环境', self.page.locator('#cloud-entry-description').inner_text())
-        self.assertIn('免费', desktop.inner_text())
-        self.assertEqual(hero.locator('a').evaluate_all('(links) => links.map(a => a.getAttribute("href"))'),
-                         ['/zh/download', 'https://demo.jit.pro', 'https://console.jit.pro/whwy/jitcloud'])
-        columns = self.page.locator('.delivery-table thead th')
-        self.assertEqual(columns.nth(1).locator('a[href="/zh/download"]').count(), 1)
-        self.assertEqual(columns.nth(3).locator('a[href="/zh/contact"]').count(), 1)
-        self.assertIn('咨询私有化', columns.nth(3).inner_text())
-        console = columns.nth(2).locator('a[href="https://console.jit.pro/whwy/jitcloud"]')
-        for link in (demo, console):
-            self.assertEqual(link.get_attribute('target'), '_blank')
-            self.assertIn('noopener', link.get_attribute('rel'))
-        self.assertIsNone(desktop.get_attribute('target'))
-        for route in ('/zh/', '/zh/news/'):
-            self.page.goto('https://official.example' + route)
-            self.assertEqual(self.page.locator('.header-actions > a').evaluate_all(
-                '(links) => links.map(a => new URL(a.href).pathname)'),
-                ['/zh/download', '/', '/whwy/jitcloud'])
-            for url in ('https://demo.jit.pro', 'https://console.jit.pro/whwy/jitcloud'):
-                link = self.page.locator(f'.site-header .header-actions a[href="{url}"]')
-                self.assertEqual(link.count(), 1)
+        self.page.get_by_role('button', name='立即使用', exact=True).click()
+        self.assertEqual(self.page.locator('#nav-use a').evaluate_all('(nodes) => nodes.map(n => n.getAttribute("href"))'),
+                         ['/zh/get-started/' + name for name in ('desktop','server','cloud','online')])
+        for slug, destination in [('desktop','/zh/download'),('server','/zh/download#server'),
+                                  ('cloud','https://console.jit.pro/whwy/jitcloud'),('online','https://demo.jit.pro')]:
+            self.page.goto('https://official.example/zh/get-started/' + slug)
+            link = self.page.locator('.article-action .btn-primary')
+            self.assertEqual(link.get_attribute('href'), destination)
+            if destination.startswith('https:'):
                 self.assertEqual(link.get_attribute('target'), '_blank')
                 self.assertIn('noopener', link.get_attribute('rel'))
         self.assert_clean()
 
-    def test_entry_hints_support_focus_hover_and_escape(self):
-        """桌面用途说明可由键盘和鼠标独立打开；Escape 关闭后重新进入可恢复，不触发导航。"""
+    def test_dropdowns_support_keyboard_and_escape(self):
+        """键盘打开子目录，Escape 仅关闭该组并归还焦点，收起链接不能继续获得焦点。"""
         for route in ('/zh/', '/zh/news/'):
-            self.page.mouse.move(0, 900)
             self.page.goto('https://official.example' + route)
-            link = self.page.locator('.header-actions .entry-link').last
-            hint = link.locator('.entry-hint')
-            self.assertFalse(hint.is_visible())
-            link.focus()
-            self.assertTrue(hint.is_visible())
-            self.assertIn('专属云环境', hint.inner_text())
-            self.page.keyboard.press('Escape')
-            self.assertFalse(hint.is_visible())
-            self.page.locator('.site-header .brand').focus()
-            link.hover()
-            self.assertTrue(hint.is_visible())
-            self.page.keyboard.press('Escape')
-            self.assertFalse(hint.is_visible())
+            trigger = self.page.get_by_role('button', name='《AI原生组织》', exact=False)
+            trigger.focus(); self.page.keyboard.press('Enter')
+            self.assertEqual(trigger.get_attribute('aria-expanded'), 'true')
+            panel = self.page.locator('#' + trigger.get_attribute('aria-controls'))
+            self.assertTrue(panel.locator('a').first.is_visible())
+            self.page.keyboard.press('Tab'); self.page.keyboard.press('Escape')
+            self.assertEqual(trigger.get_attribute('aria-expanded'), 'false')
+            self.assertFalse(panel.is_visible())
+            self.assertTrue(trigger.evaluate('n => n === document.activeElement'))
         self.assert_clean()
 
     def test_filters_and_list_layout_keep_official_article_links(self):
@@ -381,8 +346,8 @@ class BrowserFlowTests(unittest.TestCase):
             self.page.goto('https://official.example/zh/')
             # 等待真实 React effect 的标记，再操作客户端菜单；SSR 链接本身无需等待 hydration。
             self.page.locator('[data-reveal-ready="true"]').wait_for()
-            if width < 1181:
-                self.page.locator('.nav-toggle').click()
+            if width < 1280:
+                self.page.locator('.redesign-menu-toggle').click()
             self.page.locator('.site-header a[href="/zh/news/"]').wait_for(state='visible')
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
             self.page.locator('.site-header a[href="/zh/news/"]').click()
@@ -390,70 +355,47 @@ class BrowserFlowTests(unittest.TestCase):
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
         self.assert_clean()
 
-    def test_news_header_matches_marketing_header_geometry(self):
-        """两页切换时导航不位移：覆盖桌面、手机及菜单断点两侧，比较真实布局而非 CSS 字符串。
-
-        以现有中文首页为独立参照，测量 Logo、导航文字、主题按钮及 CTA；深浅主题分别验证。
-        每次先等待主题应用和 React 初始化，避免把加载中状态当作稳定布局。
-        """
-        selectors = ['.site-header', '.site-header .header-inner', '.site-header .brand img',
-                     '.site-header .header-actions', '.site-header .header-actions button:first-child']
-        measure = """node => {
-            const rect = node.getBoundingClientRect();
-            return {x: rect.x, y: rect.y, width: rect.width, height: rect.height};
-        }"""
-        for theme in ('light', 'dark'):
-            self.page.goto('https://official.example/zh/')
-            self.page.evaluate('(theme) => localStorage.setItem("jitai-marketing-theme", theme)', theme)
-            for width in (320, 768, 1024, 1151, 1180, 1181, 1280, 1440, 1920):
-                with self.subTest(theme=theme, width=width):
-                    self.page.set_viewport_size({'width': width, 'height': 1000})
-                    self.page.mouse.move(0, 900)
-                    self.page.goto('https://official.example/zh/')
-                    self.page.locator(f'[data-reveal-ready="true"][data-marketing-theme="{theme}"]').wait_for()
-                    measured = selectors + (['.nav > a', '.header-actions > a'] if width > 1180 else [])
-                    expected = {selector: self.page.locator(selector).evaluate_all(
-                        '(nodes) => nodes.map(' + measure + ')') for selector in measured}
-                    # 文案、顺序和实际跳转目标也必须一致；仅比尺寸可能漏掉同宽旧菜单。
-                    links = '(nodes) => nodes.map(a => ({text:a.textContent.trim(), href:a.href, target:a.target, rel:a.rel}))'
-                    expected_links = self.page.locator('.site-header a').evaluate_all(links)
-                    self.page.goto('https://official.example/zh/news/')
-                    self.page.locator(f'html[data-theme="{theme}"]').wait_for()
-                    self.assertEqual(self.page.locator('.site-header a').evaluate_all(links), expected_links)
-                    for selector in measured:
-                        actual = self.page.locator(selector).evaluate_all('(nodes) => nodes.map(' + measure + ')')
-                        self.assertEqual(len(actual), len(expected[selector]), selector)
-                        for reference, result in zip(expected[selector], actual):
-                            for axis in ('x', 'y', 'width', 'height'):
-                                self.assertAlmostEqual(result[axis], reference[axis], delta=0.5,
-                                                       msg=f'{theme}/{width}/{selector}/{axis}')
-                    self.assertEqual(self.page.locator('#menu').is_visible(), width <= 1180)
-                    self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+    def test_news_header_matches_navigation_and_breakpoints(self):
+        """两套渲染保持六项导航、子入口和 1280px 断点；桌面和手机都不产生横向溢出。"""
+        for width in (320, 768, 1024, 1279, 1280, 1440):
+            self.page.set_viewport_size({'width':width,'height':1000})
+            for route, nav, button in [('/zh/','.redesign-nav','.redesign-menu-toggle'),('/zh/news/','#site-nav','#menu')]:
+                self.page.goto('https://official.example' + route)
+                self.assertEqual(self.page.locator(button).is_visible(), width < 1280)
+                if width < 1280: self.page.locator(button).click()
+                labels = self.page.locator(nav).locator(':scope > a, :scope > div > button').evaluate_all('(nodes) => nodes.map(n => n.textContent.replace("⌄", "").trim())')
+                self.assertEqual(labels,['JitAI平台','JitAI应用','案例与资讯','《AI原生组织》','联系我们','立即使用'])
+                self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width)
+                self.assertAlmostEqual(self.page.locator('.site-header').bounding_box()['height'],73,delta=1)
         self.assert_clean()
 
     def test_news_mobile_menu_matches_marketing_actions_and_dismissal(self):
-        """移动导航保留三个入口及常驻用途说明；Escape 归还焦点，跨断点后菜单收起。"""
-        self.page.set_viewport_size({'width': 768, 'height': 1000})
+        """移动菜单展开四个使用方式，Escape 先关子目录再关菜单；跨断点清除移动状态。"""
+        self.page.set_viewport_size({'width':768,'height':1000})
         self.page.goto('https://official.example/zh/news/')
-        menu = self.page.locator('#menu')
-        menu.click()
-        self.assertEqual(menu.get_attribute('aria-expanded'), 'true')
-        self.assertEqual(menu.get_attribute('aria-label'), '关闭导航')
-        self.assertEqual(self.page.locator('.nav-cta a').evaluate_all(
-            '(links) => links.map(a => new URL(a.href).pathname)'), ['/zh/download', '/', '/whwy/jitcloud'])
-        for hint in self.page.locator('.nav-cta .entry-hint').all():
-            self.assertTrue(hint.is_visible())
-        self.assertTrue(self.page.locator('.nav-cta a[href="https://demo.jit.pro"]').is_visible())
-        self.assertTrue(self.page.locator('.nav-cta a[href="https://console.jit.pro/whwy/jitcloud"]').is_visible())
-        self.page.locator('.nav > a').first.focus()
+        menu = self.page.locator('#menu'); menu.click()
+        trigger = self.page.get_by_role('button', name='立即使用',exact=False); trigger.click()
+        self.assertEqual(self.page.locator('#news-use a').evaluate_all('(links) => links.map(a => new URL(a.href).pathname)'),
+                         ['/zh/get-started/' + name for name in ('desktop','server','cloud','online')])
         self.page.keyboard.press('Escape')
-        self.assertEqual(menu.get_attribute('aria-expanded'), 'false')
+        self.assertEqual(trigger.get_attribute('aria-expanded'),'false')
+        self.assertEqual(menu.get_attribute('aria-expanded'),'true')
+        self.page.keyboard.press('Escape')
+        self.assertEqual(menu.get_attribute('aria-expanded'),'false')
         self.assertTrue(menu.evaluate('node => node === document.activeElement'))
-        menu.click()
-        self.page.set_viewport_size({'width': 1440, 'height': 1000})
+        menu.click(); self.page.set_viewport_size({'width':1440,'height':1000})
         self.page.wait_for_function('document.getElementById("menu").getAttribute("aria-expanded") === "false"')
-        self.page.set_viewport_size({'width': 768, 'height': 1000})
+        self.page.set_viewport_size({'width':768,'height':1000})
         self.assertFalse(self.page.locator('.nav > a').first.is_visible())
+        self.assert_clean()
+
+    def test_news_english_link_overrides_previous_chinese_preference(self):
+        """资讯独立外壳应保存英文选择，避免根首页依据旧中文偏好立即跳回中文。"""
+        self.page.goto('https://official.example/zh/')
+        self.page.goto('https://official.example/zh/news/')
+        self.page.get_by_role('link', name='Switch to English', exact=True).click()
+        self.page.locator('html[lang="en"]').wait_for()
+        self.assertEqual(self.page.url, 'https://official.example/')
         self.assert_clean()
 
     def test_no_javascript_still_exposes_static_article_links(self):

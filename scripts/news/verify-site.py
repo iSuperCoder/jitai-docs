@@ -174,7 +174,7 @@ def verify(domain, origin=False):
     base = 'http://127.0.0.1' if origin else domain.rstrip('/')
     checks = {'/': 'href="/download"', '/zh/': 'href="/zh/news/"',
               '/download': 'Apple', '/zh/download': 'Apple', '/contact': 'contact',
-              '/zh/contact': 'zhcontactus', '/zh/news/': '资讯中心',
+              '/zh/contact': 'zhcontactus', '/zh/news/': '案例与资讯',
               '/zh/news/sitemap.xml': '<urlset', '/blog': None, '/zh/blog': None,
               '/docs/tutorial': None, '/zh/docs/devguide/installation-activation/download-installation': None}
     # 白皮书临时下线：主路由、旧跳转和静态文件别名都必须真实返回 404，不能只有导航隐藏。

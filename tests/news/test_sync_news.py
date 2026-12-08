@@ -153,7 +153,7 @@ class NewsSyncTests(unittest.TestCase):
         old = self.root / 'old-program'
         shutil.copytree(sync.HERE / 'templates', old / 'templates')
         template = old / 'templates/index.html'
-        template.write_text(template.read_text().replace('案例方案', '场景示例').replace('在线体验', '旧体验入口'))
+        template.write_text(template.read_text().replace('JitAI应用', '场景示例').replace('在线体验', '旧体验入口'))
         with patch.object(sync, 'HERE', old):
             report = sync.collect(self.config, empty=empty)
             sync.publish(self.config, report['version'], self.env)
@@ -171,8 +171,12 @@ class NewsSyncTests(unittest.TestCase):
             self.assertEqual(sync.main(), 0)
         page = BeautifulSoup((self.root / 'live/index.html').read_text(), 'html.parser')
         self.assertEqual([a.text for a in page.select('#site-nav > a')],
-                         ['首页', '案例方案', '资讯中心', '渠道合作', '关于我们'])
-        self.assertIn('在线体验', page.select_one('.header-actions').text)
+                         ['JitAI平台', 'JitAI应用', '案例与资讯', '联系我们'])
+        self.assertEqual([node.get_text(' ', strip=True).replace(' ⌄','') for node in page.select('#site-nav > a, #site-nav > .nav-dropdown > button')],
+                         ['JitAI平台','JitAI应用','案例与资讯','《AI原生组织》','联系我们','立即使用'])
+        self.assertEqual([a['href'] for a in page.select('#news-learn a')],
+                         ['https://official.example/zh/book','https://official.example/zh/courses'])
+        self.assertIn('在线体验', page.select_one('#site-nav').text)
         self.assertEqual(page.find(id='feed-snapshot').text, snapshot)
         for name, body in before.items():
             if name != 'index.html': self.assertEqual((self.root / 'live' / name).read_bytes(), body)
@@ -194,7 +198,7 @@ class NewsSyncTests(unittest.TestCase):
         with patch.dict(os.environ, {**self.env, 'NEWS_FEED_URL': ''}, clear=True), patch.object(sys, 'argv', ['sync_news.py', 'bootstrap']):
             self.assertEqual(sync.main(), 0)
         page = BeautifulSoup((self.root / 'live/index.html').read_text(), 'html.parser')
-        self.assertIn('案例方案', page.select_one('#site-nav').text)
+        self.assertIn('JitAI应用', page.select_one('#site-nav').text)
         self.assertNotIn('场景示例', page.select_one('#site-nav').text)
         self.assertFalse(page.find(id='empty-library').has_attr('hidden'))
         self.assertEqual(json.loads(page.find(id='feed-snapshot').text), {'items': []})
